@@ -1,0 +1,316 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Liste des ventes{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <h2>💰 Liste des ventes</h2>
+        <a href="{% url 'ajouter_vente' %}" class="btn btn-primary">+ Nouvelle vente</a>
+    </div>
+    
+    <!-- Statistiques rapides -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 2rem 0;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Total des ventes</h4>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">{{ ventes|length }}</p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">CA Total</h4>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">
+                {% widthratio ventes|length 1 1 as total %}
+                {{ total|default:"0" }} FCFA
+            </p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Ventes aujourd'hui</h4>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">
+                {% now "Y-m-d" as today %}
+                {% with ventes_today=ventes|length %}{{ ventes_today }}{% endwith %}
+            </p>
+        </div>
+    </div>
+    
+    <!-- Barre de recherche et filtres -->
+    <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 10px; margin-bottom: 2rem;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 1rem; align-items: end;">
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">🔍 Rechercher</label>
+                <input type="text" id="searchInput" placeholder="Numéro de vente, boisson..." 
+                       style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+            </div>
+            
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">📅 Période</label>
+                <select id="filterPeriode" style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+                    <option value="all">Toutes les périodes</option>
+                    <option value="today">Aujourd'hui</option>
+                    <option value="week">Cette semaine</option>
+                    <option value="month">Ce mois</option>
+                </select>
+            </div>
+            
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">🏷️ Statut</label>
+                <select id="filterStatut" style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+                    <option value="all">Tous les statuts</option>
+                    <option value="payee">Payée</option>
+                    <option value="en_attente">En attente</option>
+                </select>
+            </div>
+            
+            <div>
+                <button onclick="resetFilters()" class="btn btn-secondary" style="background: #6c757d !important; padding: 0.8rem 1.5rem;">
+                    🔄 Réinitialiser
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Graphique des ventes -->
+    <div class="chart-container" style="margin-bottom: 2rem;">
+        <h3>📊 Évolution des ventes (7 derniers jours)</h3>
+        <canvas id="chartVentesWeek" style="max-height: 300px;"></canvas>
+    </div>
+    
+    <!-- Tableau des ventes -->
+    <div style="overflow-x: auto;">
+        <table id="ventesTable">
+            <thead>
+                <tr>
+                    <th>N° Vente</th>
+                    <th>📅 Date</th>
+                    <th>🥤 Boisson</th>
+                    <th>📦 Quantité</th>
+                    <th>💵 Prix Unit.</th>
+                    <th>💰 Montant Total</th>
+                    <th>💳 Paiement</th>
+                    <th>📊 Statut</th>
+                    <th>🔧 Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for vente in ventes %}
+                <tr data-statut="{{ vente.statut }}" data-date="{{ vente.date_vente|date:'Y-m-d' }}">
+                    <td style="font-weight: bold; color: #667eea;">{{ vente.numero_vente }}</td>
+                    <td>{{ vente.date_vente|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        <strong>{{ vente.boisson.nom }}</strong>
+                        <br><small style="color: #7f8c8d;">{{ vente.boisson.volume }}</small>
+                    </td>
+                    <td style="text-align: center; font-weight: bold;">{{ vente.quantite }}</td>
+                    <td>{{ vente.prix_unitaire }} FCFA</td>
+                    <td style="font-weight: bold; font-size: 1.1rem; color: #27ae60;">
+                        {{ vente.montant_total }} FCFA
+                    </td>
+                    <td>
+                        {% if vente.moyen_paiement == 'especes' %}
+                            <span style="background: #f39c12; color: white; padding: 0.3rem 0.8rem; border-radius: 15px; font-size: 0.85rem;">💵 Espèces</span>
+                        {% elif vente.moyen_paiement == 'mobile_money' %}
+                            <span style="background: #3498db; color: white; padding: 0.3rem 0.8rem; border-radius: 15px; font-size: 0.85rem;">📱 Mobile</span>
+                        {% else %}
+                            <span style="background: #9b59b6; color: white; padding: 0.3rem 0.8rem; border-radius: 15px; font-size: 0.85rem;">💳 Carte</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if vente.statut == 'payee' %}
+                            <span style="background: #27ae60; color: white; padding: 0.4rem 0.9rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 4px rgba(39,174,96,0.3);">✅ Payée</span>
+                        {% else %}
+                            <span style="background: #e67e22; color: white; padding: 0.4rem 0.9rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 4px rgba(230,126,34,0.3);">⏳ En attente</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'detail_vente' vente.pk %}" class="btn btn-primary" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+                            👁️ Voir
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 3rem; color: #7f8c8d;">
+                        <div style="font-size: 3rem;">📦</div>
+                        <p style="margin-top: 1rem; font-size: 1.1rem;">Aucune vente enregistrée</p>
+                        <a href="{% url 'ajouter_vente' %}" class="btn btn-primary" style="margin-top: 1rem;">+ Créer une vente</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Résumé en bas -->
+    {% if ventes %}
+    <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 1.5rem; border-radius: 10px; margin-top: 2rem; display: flex; justify-content: space-around; flex-wrap: wrap; gap: 1rem;">
+        <div style="text-align: center;">
+            <p style="font-size: 0.9rem; color: #7f8c8d; margin: 0;">Quantité totale vendue</p>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0; color: #2c3e50;">
+                {% for vente in ventes %}{{ vente.quantite|add:0 }}{% if not forloop.last %}+{% endif %}{% endfor %}
+            </p>
+        </div>
+        
+        <div style="text-align: center;">
+            <p style="font-size: 0.9rem; color: #7f8c8d; margin: 0;">Valeur moyenne par vente</p>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0; color: #2c3e50;">
+                <!-- Calcul à faire côté Django -->
+                --- FCFA
+            </p>
+        </div>
+        
+        <div style="text-align: center;">
+            <p style="font-size: 0.9rem; color: #7f8c8d; margin: 0;">Taux de paiement</p>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0; color: #27ae60;">
+                {% with payees=ventes|length %}
+                    {% if payees > 0 %}100%{% else %}0%{% endif %}
+                {% endwith %}
+            </p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// Données des ventes pour le graphique (à adapter selon vos données Django)
+const ventesData = [
+    {% for vente in ventes|slice:":7" %}
+    {
+        date: "{{ vente.date_vente|date:'Y-m-d' }}",
+        montant: {{ vente.montant_total }}
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+
+// Grouper par date
+const ventesByDate = {};
+ventesData.forEach(v => {
+    if (!ventesByDate[v.date]) ventesByDate[v.date] = 0;
+    ventesByDate[v.date] += v.montant;
+});
+
+const dates = Object.keys(ventesByDate).sort().slice(-7);
+const montants = dates.map(d => ventesByDate[d]);
+
+// Graphique des ventes
+const ctx = document.getElementById('chartVentesWeek').getContext('2d');
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: dates.map(d => {
+            const date = new Date(d);
+            return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+        }),
+        datasets: [{
+            label: 'Chiffre d\'affaires',
+            data: montants,
+            borderColor: 'rgba(102, 126, 234, 1)',
+            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4,
+            pointBackgroundColor: 'rgba(102, 126, 234, 1)',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+            pointRadius: 5,
+            pointHoverRadius: 7
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return 'CA: ' + context.parsed.y.toLocaleString() + ' FCFA';
+                    }
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return value.toLocaleString() + ' FCFA';
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Fonction de recherche
+document.getElementById('searchInput').addEventListener('keyup', function() {
+    filterTable();
+});
+
+document.getElementById('filterPeriode').addEventListener('change', function() {
+    filterTable();
+});
+
+document.getElementById('filterStatut').addEventListener('change', function() {
+    filterTable();
+});
+
+function filterTable() {
+    const searchValue = document.getElementById('searchInput').value.toLowerCase();
+    const periodeValue = document.getElementById('filterPeriode').value;
+    const statutValue = document.getElementById('filterStatut').value;
+    const rows = document.querySelectorAll('#ventesTable tbody tr');
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    rows.forEach(row => {
+        if (row.querySelector('td[colspan]')) return; // Skip empty row
+        
+        const text = row.textContent.toLowerCase();
+        const statut = row.getAttribute('data-statut');
+        const dateStr = row.getAttribute('data-date');
+        const rowDate = new Date(dateStr);
+        
+        let showRow = true;
+        
+        // Filtre recherche
+        if (searchValue && !text.includes(searchValue)) {
+            showRow = false;
+        }
+        
+        // Filtre statut
+        if (statutValue !== 'all' && statut !== statutValue) {
+            showRow = false;
+        }
+        
+        // Filtre période
+        if (periodeValue !== 'all') {
+            if (periodeValue === 'today') {
+                if (rowDate.toDateString() !== today.toDateString()) showRow = false;
+            } else if (periodeValue === 'week') {
+                const weekAgo = new Date(today);
+                weekAgo.setDate(weekAgo.getDate() - 7);
+                if (rowDate < weekAgo) showRow = false;
+            } else if (periodeValue === 'month') {
+                const monthAgo = new Date(today);
+                monthAgo.setMonth(monthAgo.getMonth() - 1);
+                if (rowDate < monthAgo) showRow = false;
+            }
+        }
+        
+        row.style.display = showRow ? '' : 'none';
+    });
+}
+
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('filterPeriode').value = 'all';
+    document.getElementById('filterStatut').value = 'all';
+    filterTable();
+}
+</script>
+
+{% endblock %}

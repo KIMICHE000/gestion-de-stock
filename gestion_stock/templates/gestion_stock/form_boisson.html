@@ -1,0 +1,299 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}{{ titre }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); width: 60px; height: 60px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 2rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            🥤
+        </div>
+        <div>
+            <h2 style="margin: 0;">{{ titre }}</h2>
+            <p style="margin: 0; color: #7f8c8d;">
+                {% if boisson %}Modifier les informations{% else %}Créer un nouveau produit{% endif %}
+            </p>
+        </div>
+    </div>
+    
+    <form method="post" enctype="multipart/form-data" id="boissonForm">
+        {% csrf_token %}
+        
+        <!-- Section 1: Informations de base -->
+        <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50; display: flex; align-items: center; gap: 0.5rem;">
+                <span style="background: #667eea; color: white; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;">1</span>
+                Informations de base
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div>
+                    <label>📝 Nom de la boisson *</label>
+                    <input type="text" name="nom" value="{{ boisson.nom|default:'' }}" required 
+                           placeholder="Ex: Coca-Cola, Sprite..."
+                           style="font-size: 1.05rem; font-weight: bold;">
+                </div>
+                
+                <div>
+                    <label>📏 Volume</label>
+                    <input type="text" name="volume" value="{{ boisson.volume|default:'' }}" 
+                           placeholder="Ex: 50cl, 1L, 33cl..."
+                           style="font-size: 1.05rem;">
+                </div>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem;">
+                <div>
+                    <label>📂 Catégorie</label>
+                    <select name="categorie" style="font-size: 1.05rem;">
+                        <option value="">-- Choisir une catégorie --</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if boisson.categorie.id == cat.id %}selected{% endif %}>
+                            {{ cat.nom }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div>
+                    <label>🏷️ Marque</label>
+                    <input type="text" name="marque" value="{{ boisson.marque|default:'' }}" 
+                           placeholder="Ex: Coca-Cola Company..."
+                           style="font-size: 1.05rem;">
+                </div>
+            </div>
+        </div>
+        
+        <!-- Section 2: Tarification -->
+        <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50; display: flex; align-items: center; gap: 0.5rem;">
+                <span style="background: #667eea; color: white; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;">2</span>
+                Tarification
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div>
+                    <label>💵 Prix d'achat (FCFA) *</label>
+                    <input type="number" name="prix_achat" id="prix_achat" value="{{ boisson.prix_achat|default:'0' }}" step="0.01" required 
+                           placeholder="Prix auquel vous l'achetez"
+                           style="font-size: 1.2rem; font-weight: bold; color: #e74c3c;">
+                </div>
+                
+                <div>
+                    <label>💰 Prix de vente (FCFA) *</label>
+                    <input type="number" name="prix_vente" id="prix_vente" value="{{ boisson.prix_vente|default:'0' }}" step="0.01" required 
+                           placeholder="Prix auquel vous le vendez"
+                           style="font-size: 1.2rem; font-weight: bold; color: #27ae60;">
+                </div>
+            </div>
+            
+            <!-- Calculateur de marge automatique -->
+            <div id="margePreview" style="display: none; background: white; padding: 1.5rem; border-radius: 10px; margin-top: 1.5rem; border-left: 4px solid #667eea;">
+                <h4 style="margin: 0 0 1rem 0; color: #2c3e50;">💹 Analyse de rentabilité</h4>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem;">
+                    <div>
+                        <p style="margin: 0; font-size: 0.9rem; color: #7f8c8d;">Marge unitaire</p>
+                        <p style="margin: 0.3rem 0 0 0; font-size: 1.8rem; font-weight: bold;" id="margeUnitaire">-</p>
+                    </div>
+                    <div>
+                        <p style="margin: 0; font-size: 0.9rem; color: #7f8c8d;">Pourcentage de marge</p>
+                        <p style="margin: 0.3rem 0 0 0; font-size: 1.8rem; font-weight: bold;" id="margePourcentage">-</p>
+                    </div>
+                    <div>
+                        <p style="margin: 0; font-size: 0.9rem; color: #7f8c8d;">Statut</p>
+                        <p style="margin: 0.3rem 0 0 0; font-size: 1.3rem; font-weight: bold;" id="margeStatut">-</p>
+                    </div>
+                </div>
+                
+                <!-- Suggestions de prix -->
+                <div id="priceSuggestions" style="background: #e8f5e9; padding: 1rem; border-radius: 8px; margin-top: 1rem;">
+                    <p style="margin: 0; font-size: 0.9rem; color: #2e7d32; font-weight: bold;">💡 Suggestions de prix de vente:</p>
+                    <div style="display: flex; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap;">
+                        <button type="button" onclick="setPrixVente(20)" style="background: white; border: 2px solid #27ae60; color: #27ae60; padding: 0.5rem 1rem; border-radius: 5px; cursor: pointer; font-weight: bold;">
+                            +20%
+                        </button>
+                        <button type="button" onclick="setPrixVente(30)" style="background: white; border: 2px solid #27ae60; color: #27ae60; padding: 0.5rem 1rem; border-radius: 5px; cursor: pointer; font-weight: bold;">
+                            +30%
+                        </button>
+                        <button type="button" onclick="setPrixVente(50)" style="background: white; border: 2px solid #27ae60; color: #27ae60; padding: 0.5rem 1rem; border-radius: 5px; cursor: pointer; font-weight: bold;">
+                            +50%
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Section 3: Gestion du stock -->
+        <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50; display: flex; align-items: center; gap: 0.5rem;">
+                <span style="background: #667eea; color: white; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;">3</span>
+                Gestion du stock
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div>
+                    <label>📦 Quantité en stock *</label>
+                    <input type="number" name="quantite_stock" id="quantite_stock" value="{{ boisson.quantite_stock|default:'0' }}" required 
+                           placeholder="Stock actuel"
+                           style="font-size: 1.2rem; font-weight: bold;">
+                </div>
+                
+                <div>
+                    <label>⚠️ Stock minimum (alerte)</label>
+                    <input type="number" name="stock_minimum" id="stock_minimum" value="{{ boisson.stock_minimum|default:'5' }}" 
+                           placeholder="Seuil d'alerte"
+                           style="font-size: 1.2rem; font-weight: bold;">
+                    <small style="color: #7f8c8d; display: block; margin-top: 0.3rem;">
+                        Vous serez alerté quand le stock atteindra ce niveau
+                    </small>
+                </div>
+            </div>
+            
+            <!-- Aperçu visuel du stock -->
+            <div id="stockPreview" style="display: none; background: white; padding: 1.5rem; border-radius: 10px; margin-top: 1.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h4 style="margin: 0; color: #2c3e50;">📊 Visualisation du stock</h4>
+                    <p style="margin: 0; font-size: 1.5rem; font-weight: bold;" id="stockDisplay">-</p>
+                </div>
+                <div style="background: #e0e0e0; height: 30px; border-radius: 15px; overflow: hidden; position: relative;">
+                    <div id="stockBar" style="background: linear-gradient(90deg, #27ae60, #2ecc71); height: 100%; border-radius: 15px; transition: all 0.3s; width: 0%;"></div>
+                    <div id="stockMinBar" style="position: absolute; left: 0; top: 0; width: 2px; height: 100%; background: #e74c3c;"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-top: 0.5rem;">
+                    <small style="color: #7f8c8d;">0</small>
+                    <small style="color: #e74c3c; font-weight: bold;" id="minStockLabel">Alerte: -</small>
+                    <small style="color: #7f8c8d;" id="maxStockLabel">100</small>
+                </div>
+                <div id="stockWarning" style="display: none; background: #fff3cd; color: #856404; padding: 0.8rem; border-radius: 5px; margin-top: 1rem; font-weight: bold;">
+                    ⚠️ Stock actuel en dessous du seuil d'alerte !
+                </div>
+            </div>
+            
+            <!-- Calcul de valeur du stock -->
+            <div id="stockValue" style="display: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 10px; margin-top: 1.5rem; text-align: center;">
+                <p style="margin: 0; font-size: 0.9rem; opacity: 0.9;">💰 Valeur totale du stock</p>
+                <p style="margin: 0.5rem 0 0 0; font-size: 2.5rem; font-weight: bold;" id="stockValueAmount">-</p>
+                <small style="opacity: 0.8;">(Quantité × Prix d'achat)</small>
+            </div>
+        </div>
+        
+        <!-- Boutons d'action -->
+        <div style="display: flex; gap: 1rem; margin-top: 2rem; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-success" style="flex: 1; padding: 1.2rem 2rem; font-size: 1.1rem;">
+                ✅ Enregistrer la boisson
+            </button>
+            <a href="{% url 'liste_boissons' %}" class="btn btn-danger" style="flex: 0.3; padding: 1.2rem 2rem; font-size: 1.1rem; text-align: center;">
+                ❌ Annuler
+            </a>
+        </div>
+    </form>
+</div>
+
+<script>
+// Calcul automatique de la marge
+function updateMarge() {
+    const prixAchat = parseFloat(document.getElementById('prix_achat').value) || 0;
+    const prixVente = parseFloat(document.getElementById('prix_vente').value) || 0;
+    
+    if (prixAchat > 0 && prixVente > 0) {
+        const margeUnit = prixVente - prixAchat;
+        const margePct = ((margeUnit / prixAchat) * 100);
+        
+        document.getElementById('margePreview').style.display = 'block';
+        document.getElementById('margeUnitaire').textContent = margeUnit.toFixed(0) + ' FCFA';
+        document.getElementById('margeUnitaire').style.color = margeUnit > 0 ? '#27ae60' : '#e74c3c';
+        
+        document.getElementById('margePourcentage').textContent = margePct.toFixed(1) + '%';
+        document.getElementById('margePourcentage').style.color = margeUnit > 0 ? '#27ae60' : '#e74c3c';
+        
+        const statutEl = document.getElementById('margeStatut');
+        if (margeUnit > 0) {
+            statutEl.textContent = '✅ Rentable';
+            statutEl.style.color = '#27ae60';
+        } else if (margeUnit < 0) {
+            statutEl.textContent = '❌ Déficit';
+            statutEl.style.color = '#e74c3c';
+        } else {
+            statutEl.textContent = '⚖️ Équilibre';
+            statutEl.style.color = '#f39c12';
+        }
+    } else {
+        document.getElementById('margePreview').style.display = 'none';
+    }
+    
+    updateStockValue();
+}
+
+// Suggestions de prix
+function setPrixVente(pourcentage) {
+    const prixAchat = parseFloat(document.getElementById('prix_achat').value) || 0;
+    if (prixAchat > 0) {
+        const prixVente = prixAchat * (1 + pourcentage / 100);
+        document.getElementById('prix_vente').value = prixVente.toFixed(0);
+        updateMarge();
+    }
+}
+
+// Gestion du stock visuel
+function updateStock() {
+    const stock = parseFloat(document.getElementById('quantite_stock').value) || 0;
+    const stockMin = parseFloat(document.getElementById('stock_minimum').value) || 0;
+    
+    if (stock >= 0) {
+        document.getElementById('stockPreview').style.display = 'block';
+        document.getElementById('stockDisplay').textContent = stock + ' unités';
+        
+        // Barre de progression (max 100 pour la démo)
+        const maxStock = Math.max(stock, stockMin) * 2 || 100;
+        const stockPct = (stock / maxStock) * 100;
+        const minPct = (stockMin / maxStock) * 100;
+        
+        document.getElementById('stockBar').style.width = stockPct + '%';
+        document.getElementById('stockMinBar').style.left = minPct + '%';
+        document.getElementById('minStockLabel').textContent = 'Alerte: ' + stockMin;
+        document.getElementById('maxStockLabel').textContent = maxStock;
+        
+        // Couleur de la barre selon le niveau
+        const stockBar = document.getElementById('stockBar');
+        if (stock <= stockMin) {
+            stockBar.style.background = 'linear-gradient(90deg, #e74c3c, #c0392b)';
+            document.getElementById('stockWarning').style.display = 'block';
+        } else if (stock <= stockMin * 1.5) {
+            stockBar.style.background = 'linear-gradient(90deg, #f39c12, #e67e22)';
+            document.getElementById('stockWarning').style.display = 'none';
+        } else {
+            stockBar.style.background = 'linear-gradient(90deg, #27ae60, #2ecc71)';
+            document.getElementById('stockWarning').style.display = 'none';
+        }
+    }
+    
+    updateStockValue();
+}
+
+// Calcul de la valeur du stock
+function updateStockValue() {
+    const prixAchat = parseFloat(document.getElementById('prix_achat').value) || 0;
+    const stock = parseFloat(document.getElementById('quantite_stock').value) || 0;
+    
+    if (prixAchat > 0 && stock > 0) {
+        const valeur = prixAchat * stock;
+        document.getElementById('stockValue').style.display = 'block';
+        document.getElementById('stockValueAmount').textContent = valeur.toLocaleString() + ' FCFA';
+    } else {
+        document.getElementById('stockValue').style.display = 'none';
+    }
+}
+
+// Event listeners
+document.getElementById('prix_achat').addEventListener('input', updateMarge);
+document.getElementById('prix_vente').addEventListener('input', updateMarge);
+document.getElementById('quantite_stock').addEventListener('input', updateStock);
+document.getElementById('stock_minimum').addEventListener('input', updateStock);
+
+// Init si modification
+window.addEventListener('load', function() {
+    updateMarge();
+    updateStock();
+});
+</script>
+
+{% endblock %}

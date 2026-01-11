@@ -1,0 +1,93 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}{{ boisson.nom }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <!-- Header avec image -->
+    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 3rem; border-radius: 15px; margin: -2.5rem -2.5rem 2rem -2.5rem; position: relative; overflow: hidden;">
+        <div style="position: absolute; top: -50px; right: -50px; font-size: 15rem; opacity: 0.1;">🥤</div>
+        <div style="position: relative; z-index: 1;">
+            <a href="{% url 'liste_boissons' %}" style="color: white; text-decoration: none; opacity: 0.8; display: inline-block; margin-bottom: 1rem;">
+                ← Retour à la liste
+            </a>
+            <h2 style="margin: 0; font-size: 2.5rem;">{{ boisson.nom }}</h2>
+            <p style="margin: 0.5rem 0 0 0; font-size: 1.3rem; opacity: 0.9;">{{ boisson.volume }}</p>
+        </div>
+    </div>
+    
+    <!-- Informations principales -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+        <!-- Détails -->
+        <div>
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50;">📋 Informations produit</h3>
+            
+            <div style="background: #f8f9fa; padding: 2rem; border-radius: 15px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                    <div>
+                        <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">Catégorie</p>
+                        <p style="margin: 0.5rem 0 0 0; font-size: 1.2rem; font-weight: bold; color: #2c3e50;">{{ boisson.categorie.nom|default:"Sans catégorie" }}</p>
+                    </div>
+                    
+                    <div>
+                        <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">Marque</p>
+                        <p style="margin: 0.5rem 0 0 0; font-size: 1.2rem; font-weight: bold; color: #2c3e50;">{{ boisson.marque|default:"--" }}</p>
+                    </div>
+                    
+                    <div>
+                        <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">Prix d'achat</p>
+                        <p style="margin: 0.5rem 0 0 0; font-size: 1.5rem; font-weight: bold; color: #e74c3c;">{{ boisson.prix_achat }} FCFA</p>
+                    </div>
+                    
+                    <div>
+                        <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">Prix de vente</p>
+                        <p style="margin: 0.5rem 0 0 0; font-size: 1.5rem; font-weight: bold; color: #27ae60;">{{ boisson.prix_vente }} FCFA</p>
+                    </div>
+                </div>
+                
+                <!-- Marge -->
+                <div style="background: white; padding: 1.5rem; border-radius: 10px; margin-top: 1.5rem;">
+                    <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">💹 Bénéfice unitaire</p>
+                    <p style="margin: 0.5rem 0 0 0; font-size: 2rem; font-weight: bold; {% if boisson.benefice_unitaire > 0 %}color: #27ae60;{% else %}color: #e74c3c;{% endif %}">
+                        {% if boisson.benefice_unitaire > 0 %}+{% endif %}{{ boisson.benefice_unitaire }} FCFA
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Stock -->
+        <div>
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50;">📦 Stock</h3>
+            
+            <div style="background: {% if boisson.quantite_stock <= boisson.stock_minimum %}linear-gradient(135deg, #fa709a 0%, #fee140 100%){% else %}linear-gradient(135deg, #4facfe 0%, #00f2fe 100%){% endif %}; color: white; padding: 2rem; border-radius: 15px; text-align: center; box-shadow: 0 8px 16px rgba(0,0,0,0.15);">
+                <p style="margin: 0; font-size: 1rem; opacity: 0.9;">Stock actuel</p>
+                <p style="margin: 0.5rem 0; font-size: 4rem; font-weight: 900;">{{ boisson.quantite_stock }}</p>
+                <p style="margin: 0; opacity: 0.9;">unités disponibles</p>
+            </div>
+            
+            <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 10px; margin-top: 1rem;">
+                <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">Seuil d'alerte</p>
+                <p style="margin: 0.5rem 0 0 0; font-size: 1.5rem; font-weight: bold; color: #e74c3c;">{{ boisson.stock_minimum }}</p>
+            </div>
+            
+            {% if boisson.quantite_stock <= boisson.stock_minimum %}
+            <div style="background: #fff3cd; color: #856404; padding: 1rem; border-radius: 10px; margin-top: 1rem; font-weight: bold; text-align: center;">
+                ⚠️ Stock bas !
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Actions -->
+    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+        <a href="{% url 'modifier_boisson' boisson.pk %}" class="btn btn-primary" style="flex: 1;">
+            ✏️ Modifier
+        </a>
+        <a href="{% url 'supprimer_boisson' boisson.pk %}" class="btn btn-danger" style="flex: 1;" onclick="return confirm('Voulez-vous vraiment désactiver ce produit ?')">
+            🗑️ Désactiver
+        </a>
+        <a href="{% url 'liste_boissons' %}" class="btn" style="flex: 0.5; background: #e0e0e0; color: #2c3e50;">
+            ← Retour
+        </a>
+    </div>
+</div>
+{% endblock %}

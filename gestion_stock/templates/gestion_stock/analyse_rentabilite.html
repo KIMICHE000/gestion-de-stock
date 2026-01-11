@@ -1,0 +1,385 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Rentabilité & Portefeuille{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>💰 Rentabilité & Portefeuille</h2>
+    
+    <!-- SECTION PORTEFEUILLE -->
+    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <div>
+                <h3 style="margin: 0; font-size: 1.2rem; opacity: 0.9;">💼 Solde du Portefeuille</h3>
+                <p style="font-size: 3rem; font-weight: bold; margin: 0.5rem 0;">{{ solde_portefeuille|floatformat:0 }} FCFA</p>
+            </div>
+            <button onclick="document.getElementById('modalPortefeuille').style.display='block'" 
+                    style="background: white; color: #667eea; border: none; padding: 1rem 2rem; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 1rem;">
+                ➕ Ajouter une opération
+            </button>
+        </div>
+    </div>
+    
+    <!-- Modal pour ajouter une opération -->
+    <div id="modalPortefeuille" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+        <div style="background-color: white; margin: 5% auto; padding: 2rem; border-radius: 10px; width: 90%; max-width: 500px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h3 style="margin: 0;">Ajouter une opération</h3>
+                <button onclick="document.getElementById('modalPortefeuille').style.display='none'" 
+                        style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">✕</button>
+            </div>
+            
+            <form method="POST">
+                {% csrf_token %}
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Type d'opération</label>
+                    <select name="type_operation" required style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 5px;">
+                        <option value="entree">Entrée (ajout d'argent)</option>
+                        <option value="sortie">Sortie (dépense)</option>
+                        <option value="depot_initial">Dépôt initial</option>
+                        <option value="retrait">Retrait</option>
+                    </select>
+                </div>
+                
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Catégorie</label>
+                    <select name="categorie" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 5px;">
+                        <option value="autre">Autre</option>
+                        <option value="vente">Vente</option>
+                        <option value="approvisionnement">Approvisionnement</option>
+                    </select>
+                </div>
+                
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Montant (FCFA)</label>
+                    <input type="number" name="montant" step="0.01" required 
+                           style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 5px;">
+                </div>
+                
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Description</label>
+                    <textarea name="description" rows="3" 
+                              style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 5px;"></textarea>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Enregistrer</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Opérations récentes -->
+    {% if operations_recentes %}
+    <div style="margin-bottom: 2rem;">
+        <h3>📋 Opérations Récentes</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Catégorie</th>
+                    <th>Montant</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for op in operations_recentes %}
+                <tr>
+                    <td>{{ op.date_operation|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        {% if op.type_operation == 'entree' or op.type_operation == 'depot_initial' %}
+                            <span style="color: green; font-weight: bold;">↗️ {{ op.get_type_operation_display }}</span>
+                        {% else %}
+                            <span style="color: red; font-weight: bold;">↘️ {{ op.get_type_operation_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ op.get_categorie_display }}</td>
+                    <td style="font-weight: bold; {% if op.type_operation == 'entree' or op.type_operation == 'depot_initial' %}color: green;{% else %}color: red;{% endif %}">
+                        {% if op.type_operation == 'entree' or op.type_operation == 'depot_initial' %}+{% else %}-{% endif %}{{ op.montant }} FCFA
+                    </td>
+                    <td>{{ op.description|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    
+    <hr style="margin: 2rem 0; border: none; border-top: 2px solid #eee;">
+    
+    <!-- SECTION 1 : BÉNÉFICES RÉALISÉS (ventes passées) -->
+    <h3 style="margin-top: 2rem; color: #28a745;">💰 Bénéfices Réalisés (Ventes passées)</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 1rem 0 2rem 0;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 10px;">
+            <h3 style="margin: 0; font-size: 1rem; opacity: 0.9;">💵 Coût Total des Ventes</h3>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">{{ cout_ventes|floatformat:0 }} FCFA</p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 1.5rem; border-radius: 10px;">
+            <h3 style="margin: 0; font-size: 1rem; opacity: 0.9;">📈 CA Réalisé</h3>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">{{ ca_realise|floatformat:0 }} FCFA</p>
+            <small style="opacity: 0.9;">{{ nombre_ventes }} vente(s)</small>
+        </div>
+        
+        <div style="background: {% if benefice_realise >= 0 %}linear-gradient(135deg, #4facfe 0%, #00f2fe 100%){% else %}linear-gradient(135deg, #fa709a 0%, #fee140 100%){% endif %}; color: white; padding: 1.5rem; border-radius: 10px;">
+            <h3 style="margin: 0; font-size: 1rem; opacity: 0.9;">
+                {% if benefice_realise >= 0 %}✅ Bénéfice Réalisé{% else %}❌ Perte Réalisée{% endif %}
+            </h3>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">
+                {% if benefice_realise >= 0 %}+{% endif %}{{ benefice_realise|floatformat:0 }} FCFA
+            </p>
+        </div>
+    </div>
+    
+    <!-- GRAPHIQUE 1 : Répartition des ventes réalisées -->
+    <div class="chart-container">
+        <h3>📊 Répartition des Ventes par Boisson</h3>
+        <canvas id="chartVentes" style="max-height: 400px;"></canvas>
+    </div>
+    
+    <!-- SECTION 2 : STOCK ACTUEL (potentiel) -->
+    <h3 style="margin-top: 2rem; color: #007bff;">📦 Stock Actuel (Potentiel)</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 1rem 0 2rem 0;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 10px;">
+            <h3 style="margin: 0; font-size: 1rem; opacity: 0.9;">💰 Capital Investi (Stock)</h3>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">{{ capital_total|floatformat:0 }} FCFA</p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 1.5rem; border-radius: 10px;">
+            <h3 style="margin: 0; font-size: 1rem; opacity: 0.9;">💵 CA Potentiel (Stock)</h3>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">{{ ca_potentiel_total|floatformat:0 }} FCFA</p>
+        </div>
+        
+        <div style="background: {% if benefice_potentiel >= 0 %}linear-gradient(135deg, #4facfe 0%, #00f2fe 100%){% else %}linear-gradient(135deg, #fa709a 0%, #fee140 100%){% endif %}; color: white; padding: 1.5rem; border-radius: 10px;">
+            <h3 style="margin: 0; font-size: 1rem; opacity: 0.9;">
+                {% if benefice_potentiel >= 0 %}📈 Bénéfice Potentiel{% else %}📉 Perte Potentielle{% endif %}
+            </h3>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">
+                {% if benefice_potentiel >= 0 %}+{% endif %}{{ benefice_potentiel|floatformat:0 }} FCFA
+            </p>
+        </div>
+    </div>
+    
+    <!-- GRAPHIQUE 2 : Comparaison Stock vs Potentiel -->
+    <div class="chart-container">
+        <h3>📊 Stock Actuel : Capital vs Potentiel</h3>
+        <canvas id="chartStock" style="max-height: 400px;"></canvas>
+    </div>
+    
+    <!-- Statistiques -->
+    <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 10px; margin: 2rem 0;">
+        <div style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 1rem;">
+            <div style="text-align: center;">
+                <p style="font-size: 2.5rem; font-weight: bold; margin: 0; color: #28a745;">{{ nombre_rentables }}</p>
+                <p style="margin: 0.5rem 0 0 0; color: #666;">✅ Produits rentables</p>
+            </div>
+            <div style="text-align: center;">
+                <p style="font-size: 2.5rem; font-weight: bold; margin: 0; color: #dc3545;">{{ nombre_deficit }}</p>
+                <p style="margin: 0.5rem 0 0 0; color: #666;">❌ Produits en déficit</p>
+            </div>
+            <div style="text-align: center;">
+                <p style="font-size: 2.5rem; font-weight: bold; margin: 0; color: #007bff;">{{ pourcentage_rentable|floatformat:1 }}%</p>
+                <p style="margin: 0.5rem 0 0 0; color: #666;">📊 Taux de rentabilité</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- GRAPHIQUE 3 : Rentabilité par boisson -->
+    <div class="chart-container">
+        <h3>💹 Rentabilité par Boisson (Marge)</h3>
+        <canvas id="chartRentabilite" style="max-height: 400px;"></canvas>
+    </div>
+    
+    <!-- Tableau détaillé -->
+    <h3>📋 Détail par Boisson (Stock Actuel)</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Boisson</th>
+                <th>Stock</th>
+                <th>Prix Achat</th>
+                <th>Prix Vente</th>
+                <th>Marge Unitaire</th>
+                <th>Capital Investi</th>
+                <th>CA Potentiel</th>
+                <th>Bénéfice</th>
+                <th>Statut</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for boisson in boissons %}
+            <tr style="{% if not boisson.est_rentable %}background-color: #ffe6e6;{% endif %}">
+                <td>{{ boisson.nom }} {{ boisson.volume }}</td>
+                <td>{{ boisson.quantite_stock }}</td>
+                <td>{{ boisson.prix_achat }} FCFA</td>
+                <td>{{ boisson.prix_vente }} FCFA</td>
+                <td style="font-weight: bold; {% if boisson.marge_unitaire > 0 %}color: green;{% elif boisson.marge_unitaire < 0 %}color: red;{% endif %}">
+                    {% if boisson.marge_unitaire > 0 %}+{% endif %}{{ boisson.marge_unitaire }} FCFA
+                    <br><small>({{ boisson.pourcentage_marge|floatformat:1 }}%)</small>
+                </td>
+                <td>{{ boisson.capital_investi|floatformat:0 }} FCFA</td>
+                <td>{{ boisson.chiffre_affaires_potentiel|floatformat:0 }} FCFA</td>
+                <td style="font-weight: bold; {% if boisson.benefice_potentiel > 0 %}color: green;{% elif boisson.benefice_potentiel < 0 %}color: red;{% endif %}">
+                    {% if boisson.benefice_potentiel > 0 %}+{% endif %}{{ boisson.benefice_potentiel|floatformat:0 }} FCFA
+                </td>
+                <td>
+                    {% if boisson.statut_rentabilite == "Bénéfice" %}
+                        <span style="background: #28a745; color: white; padding: 0.3rem 0.6rem; border-radius: 5px; font-size: 0.85rem;">✅ Bénéfice</span>
+                    {% elif boisson.statut_rentabilite == "Déficit" %}
+                        <span style="background: #dc3545; color: white; padding: 0.3rem 0.6rem; border-radius: 5px; font-size: 0.85rem;">❌ Déficit</span>
+                    {% else %}
+                        <span style="background: #ffc107; color: black; padding: 0.3rem 0.6rem; border-radius: 5px; font-size: 0.85rem;">⚖️ Équilibre</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" style="text-align: center;">Aucune boisson en stock</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// Données depuis Django
+const boissonsData = [
+    {% for boisson in boissons %}
+    {
+        nom: "{{ boisson.nom }} {{ boisson.volume }}",
+        stock: {{ boisson.quantite_stock }},
+        capital: {{ boisson.capital_investi }},
+        potentiel: {{ boisson.chiffre_affaires_potentiel }},
+        benefice: {{ boisson.benefice_potentiel }},
+        marge: {{ boisson.pourcentage_marge|default:0 }},
+        est_rentable: {% if boisson.est_rentable %}true{% else %}false{% endif %}
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+
+// GRAPHIQUE 1 : Répartition des ventes (Pie Chart)
+const ctx1 = document.getElementById('chartVentes').getContext('2d');
+new Chart(ctx1, {
+    type: 'pie',
+    data: {
+        labels: boissonsData.map(b => b.nom),
+        datasets: [{
+            label: 'CA Potentiel par Boisson',
+            data: boissonsData.map(b => b.potentiel),
+            backgroundColor: [
+                'rgba(102, 126, 234, 0.8)',
+                'rgba(118, 75, 162, 0.8)',
+                'rgba(240, 147, 251, 0.8)',
+                'rgba(245, 87, 108, 0.8)',
+                'rgba(79, 172, 254, 0.8)',
+                'rgba(0, 242, 254, 0.8)',
+            ],
+            borderWidth: 2,
+            borderColor: '#fff'
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'bottom',
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return context.label + ': ' + context.parsed.toLocaleString() + ' FCFA';
+                    }
+                }
+            }
+        }
+    }
+});
+
+// GRAPHIQUE 2 : Capital vs Potentiel (Bar Chart)
+const ctx2 = document.getElementById('chartStock').getContext('2d');
+new Chart(ctx2, {
+    type: 'bar',
+    data: {
+        labels: boissonsData.map(b => b.nom),
+        datasets: [
+            {
+                label: 'Capital Investi',
+                data: boissonsData.map(b => b.capital),
+                backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                borderColor: 'rgba(102, 126, 234, 1)',
+                borderWidth: 2
+            },
+            {
+                label: 'CA Potentiel',
+                data: boissonsData.map(b => b.potentiel),
+                backgroundColor: 'rgba(240, 147, 251, 0.7)',
+                borderColor: 'rgba(240, 147, 251, 1)',
+                borderWidth: 2
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return value.toLocaleString() + ' FCFA';
+                    }
+                }
+            }
+        },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return context.dataset.label + ': ' + context.parsed.y.toLocaleString() + ' FCFA';
+                    }
+                }
+            }
+        }
+    }
+});
+
+// GRAPHIQUE 3 : Rentabilité (Marge %) (Horizontal Bar)
+const ctx3 = document.getElementById('chartRentabilite').getContext('2d');
+new Chart(ctx3, {
+    type: 'bar',
+    data: {
+        labels: boissonsData.map(b => b.nom),
+        datasets: [{
+            label: 'Marge (%)',
+            data: boissonsData.map(b => b.marge),
+            backgroundColor: boissonsData.map(b => b.est_rentable ? 'rgba(39, 174, 96, 0.7)' : 'rgba(231, 76, 60, 0.7)'),
+            borderColor: boissonsData.map(b => b.est_rentable ? 'rgba(39, 174, 96, 1)' : 'rgba(231, 76, 60, 1)'),
+            borderWidth: 2
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        scales: {
+            x: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return value + '%';
+                    }
+                }
+            }
+        },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return 'Marge: ' + context.parsed.x.toFixed(1) + '%';
+                    }
+                }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

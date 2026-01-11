@@ -1,0 +1,16 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Ajouter une catégorie{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>📂 Ajouter une catégorie</h2>
+    <form method="post">
+        {% csrf_token %}
+        <label>Nom de la catégorie *</label>
+        <input type="text" name="nom" placeholder="Ex: Sodas, Jus, Eaux" required>
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">Enregistrer</button>
+            <a href="{% url 'liste_categories' %}" class="btn btn-danger">Annuler</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Vente {{ vente.numero_vente }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <!-- Header -->
+    <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 3rem; border-radius: 15px; margin: -2.5rem -2.5rem 2rem -2.5rem;">
+        <a href="{% url 'liste_ventes' %}" style="color: white; text-decoration: none; opacity: 0.8; display: inline-block; margin-bottom: 1rem;">
+            ← Retour aux ventes
+        </a>
+        <h2 style="margin: 0; font-size: 2.5rem;">Vente {{ vente.numero_vente }}</h2>
+        <p style="margin: 0.5rem 0 0 0; opacity: 0.9;">{{ vente.date_vente|date:"d/m/Y à H:i" }}</p>
+    </div>
+    
+    <!-- Montant principal -->
+    <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 3rem; border-radius: 15px; text-align: center; margin-bottom: 2rem; box-shadow: 0 8px 16px rgba(0,0,0,0.15);">
+        <p style="margin: 0; font-size: 1.2rem; opacity: 0.9;">Montant total</p>
+        <p style="margin: 0.5rem 0; font-size: 4rem; font-weight: 900;">{{ vente.montant_total }}</p>
+        <p style="margin: 0; font-size: 1.5rem; opacity: 0.9;">FCFA</p>
+    </div>
+    
+    <!-- Détails -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+        <div style="background: #f8f9fa; padding: 2rem; border-radius: 15px;">
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50;">🥤 Produit</h3>
+            <p style="margin: 0; color: #7f8c8d;">Boisson</p>
+            <p style="margin: 0.5rem 0 1rem 0; font-size: 1.5rem; font-weight: bold; color: #2c3e50;">{{ vente.boisson.nom }}</p>
+            
+            <p style="margin: 0; color: #7f8c8d;">Quantité</p>
+            <p style="margin: 0.5rem 0 1rem 0; font-size: 2rem; font-weight: bold; color: #667eea;">{{ vente.quantite }}</p>
+            
+            <p style="margin: 0; color: #7f8c8d;">Prix unitaire</p>
+            <p style="margin: 0.5rem 0 0 0; font-size: 1.3rem; font-weight: bold; color: #27ae60;">{{ vente.prix_unitaire }} FCFA</p>
+        </div>
+        
+        <div style="background: #f8f9fa; padding: 2rem; border-radius: 15px;">
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50;">💳 Paiement</h3>
+            <p style="margin: 0; color: #7f8c8d;">Moyen de paiement</p>
+            <p style="margin: 0.5rem 0 1rem 0; font-size: 1.3rem; font-weight: bold; color: #2c3e50;">{{ vente.get_moyen_paiement_display }}</p>
+            
+            <p style="margin: 0; color: #7f8c8d;">Statut</p>
+            <div style="margin-top: 0.5rem;">
+                {% if vente.statut == 'payee' %}
+                    <span style="background: #27ae60; color: white; padding: 0.8rem 1.5rem; border-radius: 25px; font-size: 1.1rem; font-weight: bold; display: inline-block;">✅ Payée</span>
+                {% else %}
+                    <span style="background: #e67e22; color: white; padding: 0.8rem 1.5rem; border-radius: 25px; font-size: 1.1rem; font-weight: bold; display: inline-block;">⏳ En attente</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div style="margin-top: 2rem;">
+        <a href="{% url 'liste_ventes' %}" class="btn btn-primary">← Retour aux ventes</a>
+    </div>
+</div>
+{% endblock %}

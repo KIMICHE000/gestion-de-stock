@@ -1,0 +1,96 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Approvisionnements{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
+        <div>
+            <h2 style="margin: 0;">📦 Approvisionnements</h2>
+            <p style="margin: 0.5rem 0 0 0; color: #7f8c8d;">Gérez vos commandes fournisseurs</p>
+        </div>
+        <a href="{% url 'ajouter_approvisionnement' %}" class="btn btn-primary">+ Nouvel approvisionnement</a>
+    </div>
+    
+    <!-- Statistiques -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin: 2rem 0;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 10px;">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Total commandes</h4>
+            <p style="font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0;">{{ approvisionnements|length }}</p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 1.5rem; border-radius: 10px;">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">En attente</h4>
+            <p style="font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0;">
+                {% for a in approvisionnements %}{% if a.statut == 'en_attente' %}1{% endif %}{% endfor %}
+            </p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 1.5rem; border-radius: 10px;">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Reçues</h4>
+            <p style="font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0;">
+                {% for a in approvisionnements %}{% if a.statut == 'recu' %}1{% endif %}{% endfor %}
+            </p>
+        </div>
+    </div>
+    
+    <!-- Timeline des approvisionnements -->
+    <h3 style="margin: 2rem 0 1rem 0; color: #2c3e50;">📅 Historique des commandes</h3>
+    
+    <div style="position: relative; padding-left: 40px;">
+        <!-- Ligne verticale -->
+        <div style="position: absolute; left: 15px; top: 0; bottom: 0; width: 3px; background: linear-gradient(180deg, #667eea, #764ba2);"></div>
+        
+        {% for appro in approvisionnements %}
+        <div style="position: relative; margin-bottom: 2rem; background: white; border: 2px solid #e0e0e0; border-radius: 15px; padding: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+            <!-- Point sur la timeline -->
+            <div style="position: absolute; left: -33px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: {% if appro.statut == 'recu' %}#27ae60{% else %}#e67e22{% endif %}; border: 4px solid white; box-shadow: 0 0 0 2px {% if appro.statut == 'recu' %}#27ae60{% else %}#e67e22{% endif %};"></div>
+            
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 1rem; align-items: center;">
+                <div>
+                    <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">{{ appro.date_commande|date:"d/m/Y" }}</p>
+                    <h4 style="margin: 0.3rem 0; color: #2c3e50;">{{ appro.boisson.nom }} {{ appro.boisson.volume }}</h4>
+                    <small style="color: #7f8c8d;">N° {{ appro.numero_appro }}</small>
+                </div>
+                
+                <div>
+                    <p style="margin: 0; color: #7f8c8d; font-size: 0.85rem;">Fournisseur</p>
+                    <strong>{{ appro.fournisseur|default:"--" }}</strong>
+                </div>
+                
+                <div>
+                    <p style="margin: 0; color: #7f8c8d; font-size: 0.85rem;">Quantité</p>
+                    <strong style="font-size: 1.3rem; color: #667eea;">{{ appro.quantite }}</strong>
+                </div>
+                
+                <div>
+                    <p style="margin: 0; color: #7f8c8d; font-size: 0.85rem;">Montant</p>
+                    <strong style="font-size: 1.1rem; color: #27ae60;">{{ appro.montant_total }} FCFA</strong>
+                </div>
+                
+                <div>
+                    {% if appro.statut == 'recu' %}
+                        <span style="background: #27ae60; color: white; padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">✅ Reçu</span>
+                    {% else %}
+                        <span style="background: #e67e22; color: white; padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">⏳ En attente</span>
+                    {% endif %}
+                </div>
+                
+                <div>
+                    {% if appro.statut == 'en_attente' %}
+                    <a href="{% url 'recevoir_approvisionnement' appro.pk %}" class="btn btn-success" style="padding: 0.6rem 1.2rem; font-size: 0.9rem;">
+                        📦 Recevoir
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div style="text-align: center; padding: 4rem; color: #7f8c8d;">
+            <div style="font-size: 5rem;">📦</div>
+            <h3 style="margin: 1rem 0; color: #2c3e50;">Aucun approvisionnement</h3>
+            <a href="{% url 'ajouter_approvisionnement' %}" class="btn btn-primary">+ Créer une commande</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

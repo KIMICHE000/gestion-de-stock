@@ -1,0 +1,231 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Clients{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
+        <div>
+            <h2 style="margin: 0;">👥 Clients</h2>
+            <p style="margin: 0.5rem 0 0 0; color: #7f8c8d;">Gérez votre base clients</p>
+        </div>
+        <a href="{% url 'ajouter_client' %}" class="btn btn-primary">+ Ajouter un client</a>
+    </div>
+    
+    <!-- Statistiques -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin: 2rem 0;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Total clients</h4>
+            <p style="font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0;">{{ clients|length }}</p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Particuliers</h4>
+            <p style="font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0;">
+                {% for client in clients %}{% if client.type_client == 'particulier' %}1{% endif %}{% endfor %}
+            </p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Entreprises</h4>
+            <p style="font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0;">
+                {% for client in clients %}{% if client.type_client == 'entreprise' %}1{% endif %}{% endfor %}
+            </p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Revendeurs</h4>
+            <p style="font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0;">
+                {% for client in clients %}{% if client.type_client == 'revendeur' %}1{% endif %}{% endfor %}
+            </p>
+        </div>
+    </div>
+    
+    <!-- Barre de recherche -->
+    <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 10px; margin-bottom: 2rem;">
+        <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 1rem; align-items: end;">
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">🔍 Rechercher</label>
+                <input type="text" id="searchInput" placeholder="Nom, téléphone..." 
+                       style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+            </div>
+            
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">👤 Type</label>
+                <select id="filterType" style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+                    <option value="all">Tous les types</option>
+                    <option value="particulier">Particulier</option>
+                    <option value="entreprise">Entreprise</option>
+                    <option value="revendeur">Revendeur</option>
+                </select>
+            </div>
+            
+            <div>
+                <button onclick="resetFilters()" class="btn btn-secondary" style="background: #6c757d !important; padding: 0.8rem 1.5rem;">
+                    🔄
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Vue en cartes -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin: 2rem 0;">
+        {% for client in clients %}
+        <div class="client-card" data-type="{{ client.type_client }}"
+             style="background: white; border: 3px solid #e0e0e0; border-radius: 15px; padding: 2rem; box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: all 0.3s;">
+            
+            <!-- Avatar -->
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <div style="background: {% if client.type_client == 'entreprise' %}linear-gradient(135deg, #667eea 0%, #764ba2 100%){% elif client.type_client == 'revendeur' %}linear-gradient(135deg, #f093fb 0%, #f5576c 100%){% else %}linear-gradient(135deg, #4facfe 0%, #00f2fe 100%){% endif %}; width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin: 0 auto; box-shadow: 0 4px 8px rgba(0,0,0,0.2);">
+                    {% if client.type_client == 'entreprise' %}🏢{% elif client.type_client == 'revendeur' %}🏪{% else %}👤{% endif %}
+                </div>
+            </div>
+            
+            <h3 style="margin: 0; text-align: center; color: #2c3e50; font-size: 1.3rem;">{{ client.nom }}</h3>
+            
+            <!-- Informations -->
+            <div style="background: #f8f9fa; padding: 1.2rem; border-radius: 10px; margin: 1.5rem 0;">
+                <div style="display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem;">
+                    <span style="font-size: 1.2rem;">📱</span>
+                    <span style="color: #7f8c8d;">{{ client.telephone|default:"Non renseigné" }}</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.8rem;">
+                    <span style="font-size: 1.2rem;">🏷️</span>
+                    <span style="background: {% if client.type_client == 'entreprise' %}#667eea{% elif client.type_client == 'revendeur' %}#f5576c{% else %}#00f2fe{% endif %}; color: white; padding: 0.3rem 0.8rem; border-radius: 15px; font-size: 0.85rem; font-weight: bold;">
+                        {{ client.get_type_client_display }}
+                    </span>
+                </div>
+            </div>
+            
+            <!-- Statistiques client -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0;">
+                <div style="text-align: center; background: white; border: 2px solid #e0e0e0; padding: 0.8rem; border-radius: 8px;">
+                    <p style="margin: 0; font-size: 0.8rem; color: #7f8c8d;">Achats</p>
+                    <p style="margin: 0.3rem 0 0 0; font-size: 1.5rem; font-weight: bold; color: #667eea;">--</p>
+                </div>
+                <div style="text-align: center; background: white; border: 2px solid #e0e0e0; padding: 0.8rem; border-radius: 8px;">
+                    <p style="margin: 0; font-size: 0.8rem; color: #7f8c8d;">CA Total</p>
+                    <p style="margin: 0.3rem 0 0 0; font-size: 1.5rem; font-weight: bold; color: #27ae60;">--</p>
+                </div>
+            </div>
+            
+            <!-- Actions -->
+            <div style="display: flex; gap: 0.5rem; margin-top: 1.5rem;">
+                <button class="btn btn-primary" style="flex: 1; padding: 0.7rem; font-size: 0.9rem;">
+                    👁️ Voir
+                </button>
+                <button class="btn btn-success" style="flex: 1; padding: 0.7rem; font-size: 0.9rem;">
+                    ✏️ Modifier
+                </button>
+            </div>
+        </div>
+        {% empty %}
+        <div style="grid-column: 1/-1; text-align: center; padding: 4rem; color: #7f8c8d;">
+            <div style="font-size: 5rem; margin-bottom: 1rem;">👥</div>
+            <h3 style="margin: 0 0 1rem 0; color: #2c3e50;">Aucun client</h3>
+            <p style="margin: 0 0 2rem 0;">Ajoutez votre premier client pour commencer</p>
+            <a href="{% url 'ajouter_client' %}" class="btn btn-primary">+ Ajouter un client</a>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Vue tableau -->
+    <div style="margin-top: 3rem;">
+        <h3 style="margin: 0 0 1rem 0; color: #2c3e50;">📋 Vue détaillée</h3>
+        <table id="clientsTable">
+            <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Téléphone</th>
+                    <th>Type</th>
+                    <th style="text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for client in clients %}
+                <tr class="client-row" data-type="{{ client.type_client }}">
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <div style="background: {% if client.type_client == 'entreprise' %}#667eea{% elif client.type_client == 'revendeur' %}#f5576c{% else %}#00f2fe{% endif %}; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+                                {% if client.type_client == 'entreprise' %}🏢{% elif client.type_client == 'revendeur' %}🏪{% else %}👤{% endif %}
+                            </div>
+                            <strong style="font-size: 1.05rem;">{{ client.nom }}</strong>
+                        </div>
+                    </td>
+                    <td>
+                        <span style="color: #7f8c8d;">{{ client.telephone|default:"--" }}</span>
+                    </td>
+                    <td>
+                        <span style="background: {% if client.type_client == 'entreprise' %}#667eea{% elif client.type_client == 'revendeur' %}#f5576c{% else %}#00f2fe{% endif %}; color: white; padding: 0.4rem 0.9rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">
+                            {{ client.get_type_client_display }}
+                        </span>
+                    </td>
+                    <td style="text-align: center;">
+                        <button class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.9rem;">👁️ Voir</button>
+                        <button class="btn btn-success" style="padding: 0.5rem 1rem; font-size: 0.9rem;">✏️</button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" style="text-align: center; padding: 3rem; color: #7f8c8d;">Aucun client</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+// Recherche et filtres
+function filterClients() {
+    const searchValue = document.getElementById('searchInput').value.toLowerCase();
+    const typeValue = document.getElementById('filterType').value;
+    
+    document.querySelectorAll('.client-card').forEach(card => {
+        const text = card.textContent.toLowerCase();
+        const type = card.getAttribute('data-type');
+        
+        let show = true;
+        if (searchValue && !text.includes(searchValue)) show = false;
+        if (typeValue !== 'all' && type !== typeValue) show = false;
+        
+        card.style.display = show ? 'block' : 'none';
+    });
+    
+    document.querySelectorAll('.client-row').forEach(row => {
+        const text = row.textContent.toLowerCase();
+        const type = row.getAttribute('data-type');
+        
+        let show = true;
+        if (searchValue && !text.includes(searchValue)) show = false;
+        if (typeValue !== 'all' && type !== typeValue) show = false;
+        
+        row.style.display = show ? '' : 'none';
+    });
+}
+
+document.getElementById('searchInput').addEventListener('keyup', filterClients);
+document.getElementById('filterType').addEventListener('change', filterClients);
+
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('filterType').value = 'all';
+    filterClients();
+}
+
+// Effet hover sur les cartes
+document.querySelectorAll('.client-card').forEach(card => {
+    card.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-5px)';
+        this.style.boxShadow = '0 8px 16px rgba(0,0,0,0.15)';
+        this.style.borderColor = '#667eea';
+    });
+    
+    card.addEventListener('mouseleave', function() {
+        this.style.transform = 'translateY(0)';
+        this.style.boxShadow = '0 4px 6px rgba(0,0,0,0.05)';
+        this.style.borderColor = '#e0e0e0';
+    });
+});
+</script>
+
+{% endblock %}

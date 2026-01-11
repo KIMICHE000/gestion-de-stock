@@ -1,0 +1,299 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Nouvelle vente{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); width: 60px; height: 60px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 2rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            💰
+        </div>
+        <div>
+            <h2 style="margin: 0;">Nouvelle vente</h2>
+            <p style="margin: 0; color: #7f8c8d;">Enregistrer une nouvelle transaction</p>
+        </div>
+    </div>
+    
+    <form method="post" id="venteForm">
+        {% csrf_token %}
+        
+        <!-- Section 1: Sélection produit -->
+        <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50; display: flex; align-items: center; gap: 0.5rem;">
+                <span style="background: #667eea; color: white; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;">1</span>
+                Sélection du produit
+            </h3>
+            
+            <label>🥤 Boisson *</label>
+            <select name="boisson" required id="boisson" style="font-size: 1rem;">
+                <option value="">-- Choisir une boisson --</option>
+                {% for b in boissons %}
+                <option value="{{ b.id }}" 
+                        data-prix="{{ b.prix_vente }}" 
+                        data-stock="{{ b.quantite_stock }}"
+                        data-nom="{{ b.nom }}"
+                        data-volume="{{ b.volume }}">
+                    {{ b.nom }} {{ b.volume }} - {{ b.prix_vente }} FCFA (Stock: {{ b.quantite_stock }})
+                </option>
+                {% endfor %}
+            </select>
+            
+            <!-- Aperçu de la boisson sélectionnée -->
+            <div id="boissonPreview" style="display: none; background: white; padding: 1.5rem; border-radius: 10px; margin-top: 1rem; border-left: 4px solid #667eea;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <h4 style="margin: 0; color: #2c3e50;" id="previewNom"></h4>
+                        <p style="margin: 0.5rem 0 0 0; color: #7f8c8d;" id="previewVolume"></p>
+                    </div>
+                    <div style="text-align: right;">
+                        <p style="margin: 0; font-size: 0.9rem; color: #7f8c8d;">Prix unitaire</p>
+                        <p style="margin: 0.3rem 0 0 0; font-size: 1.8rem; font-weight: bold; color: #667eea;" id="previewPrix"></p>
+                    </div>
+                    <div style="text-align: right;">
+                        <p style="margin: 0; font-size: 0.9rem; color: #7f8c8d;">Stock disponible</p>
+                        <p style="margin: 0.3rem 0 0 0; font-size: 1.8rem; font-weight: bold;" id="previewStock"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Section 2: Détails de la vente -->
+        <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+            <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50; display: flex; align-items: center; gap: 0.5rem;">
+                <span style="background: #667eea; color: white; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;">2</span>
+                Détails de la transaction
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div>
+                    <label>📦 Quantité *</label>
+                    <input type="number" name="quantite" id="quantite" min="1" required 
+                           placeholder="Ex: 5"
+                           style="font-size: 1.1rem; font-weight: bold;">
+                    <div id="stockWarning" style="display: none; background: #fff3cd; color: #856404; padding: 0.8rem; border-radius: 5px; margin-top: 0.5rem; font-size: 0.9rem;">
+                        ⚠️ <span id="warningText"></span>
+                    </div>
+                </div>
+                
+                <div>
+                    <label>💵 Prix unitaire (FCFA) *</label>
+                    <input type="number" name="prix_unitaire" id="prix_unitaire" step="0.01" required 
+                           placeholder="Prix par unité"
+                           style="font-size: 1.1rem; font-weight: bold;">
+                </div>
+            </div>
+            
+            <div style="margin-top: 1.5rem;">
+                <label>💳 Moyen de paiement</label>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
+                    <label style="cursor: pointer;">
+                        <input type="radio" name="moyen_paiement" value="especes" checked style="display: none;" class="payment-radio">
+                        <div class="payment-option" data-value="especes" style="background: white; border: 3px solid #e0e0e0; padding: 1.5rem; border-radius: 10px; text-align: center; transition: all 0.3s;">
+                            <div style="font-size: 2rem; margin-bottom: 0.5rem;">💵</div>
+                            <div style="font-weight: bold; color: #2c3e50;">Espèces</div>
+                        </div>
+                    </label>
+                    
+                    <label style="cursor: pointer;">
+                        <input type="radio" name="moyen_paiement" value="mobile_money" style="display: none;" class="payment-radio">
+                        <div class="payment-option" data-value="mobile_money" style="background: white; border: 3px solid #e0e0e0; padding: 1.5rem; border-radius: 10px; text-align: center; transition: all 0.3s;">
+                            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📱</div>
+                            <div style="font-weight: bold; color: #2c3e50;">Mobile Money</div>
+                        </div>
+                    </label>
+                    
+                    <label style="cursor: pointer;">
+                        <input type="radio" name="moyen_paiement" value="carte" style="display: none;" class="payment-radio">
+                        <div class="payment-option" data-value="carte" style="background: white; border: 3px solid #e0e0e0; padding: 1.5rem; border-radius: 10px; text-align: center; transition: all 0.3s;">
+                            <div style="font-size: 2rem; margin-bottom: 0.5rem;">💳</div>
+                            <div style="font-weight: bold; color: #2c3e50;">Carte bancaire</div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Section 3: Récapitulatif -->
+        <div id="recapSection" style="display: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+            <h3 style="margin: 0 0 1.5rem 0; display: flex; align-items: center; gap: 0.5rem;">
+                <span style="background: white; color: #667eea; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;">3</span>
+                Récapitulatif
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <p style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Article</p>
+                    <p style="margin: 0.5rem 0 0 0; font-size: 1.2rem; font-weight: bold;" id="recapBoisson">-</p>
+                </div>
+                
+                <div>
+                    <p style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Quantité</p>
+                    <p style="margin: 0.5rem 0 0 0; font-size: 1.2rem; font-weight: bold;" id="recapQuantite">-</p>
+                </div>
+                
+                <div>
+                    <p style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Prix unitaire</p>
+                    <p style="margin: 0.5rem 0 0 0; font-size: 1.2rem; font-weight: bold;" id="recapPrixUnit">-</p>
+                </div>
+                
+                <div style="background: rgba(255, 255, 255, 0.2); padding: 1rem; border-radius: 8px;">
+                    <p style="margin: 0; font-size: 0.9rem; opacity: 0.9;">💰 TOTAL À PAYER</p>
+                    <p style="margin: 0.5rem 0 0 0; font-size: 2rem; font-weight: bold;" id="recapTotal">0 FCFA</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Boutons d'action -->
+        <div style="display: flex; gap: 1rem; margin-top: 2rem; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-success" style="flex: 1; padding: 1.2rem 2rem; font-size: 1.1rem;">
+                ✅ Enregistrer la vente
+            </button>
+            <a href="{% url 'liste_ventes' %}" class="btn btn-danger" style="flex: 0.3; padding: 1.2rem 2rem; font-size: 1.1rem; text-align: center;">
+                ❌ Annuler
+            </a>
+        </div>
+    </form>
+</div>
+
+<script>
+// Données des boissons
+const boissons = {
+    {% for b in boissons %}
+    "{{ b.id }}": {
+        nom: "{{ b.nom }}",
+        volume: "{{ b.volume }}",
+        prix: {{ b.prix_vente }},
+        stock: {{ b.quantite_stock }}
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+};
+
+// Gestion de la sélection de boisson
+document.getElementById('boisson').addEventListener('change', function() {
+    const option = this.options[this.selectedIndex];
+    const prix = option.getAttribute('data-prix');
+    const nom = option.getAttribute('data-nom');
+    const volume = option.getAttribute('data-volume');
+    const stock = option.getAttribute('data-stock');
+    
+    if (prix) {
+        document.getElementById('prix_unitaire').value = prix;
+        document.getElementById('boissonPreview').style.display = 'block';
+        document.getElementById('previewNom').textContent = nom;
+        document.getElementById('previewVolume').textContent = volume;
+        document.getElementById('previewPrix').textContent = prix + ' FCFA';
+        document.getElementById('previewStock').textContent = stock;
+        
+        // Changer couleur du stock selon niveau
+        const stockEl = document.getElementById('previewStock');
+        if (stock <= 5) {
+            stockEl.style.color = '#e74c3c';
+        } else if (stock <= 10) {
+            stockEl.style.color = '#f39c12';
+        } else {
+            stockEl.style.color = '#27ae60';
+        }
+        
+        updateRecap();
+    } else {
+        document.getElementById('boissonPreview').style.display = 'none';
+    }
+});
+
+// Calcul automatique du total
+function updateRecap() {
+    const boissonId = document.getElementById('boisson').value;
+    const quantite = parseFloat(document.getElementById('quantite').value) || 0;
+    const prixUnit = parseFloat(document.getElementById('prix_unitaire').value) || 0;
+    
+    if (boissonId && quantite > 0 && prixUnit > 0) {
+        const boisson = boissons[boissonId];
+        const total = quantite * prixUnit;
+        
+        document.getElementById('recapSection').style.display = 'block';
+        document.getElementById('recapBoisson').textContent = boisson.nom + ' ' + boisson.volume;
+        document.getElementById('recapQuantite').textContent = quantite + ' unité(s)';
+        document.getElementById('recapPrixUnit').textContent = prixUnit.toLocaleString() + ' FCFA';
+        document.getElementById('recapTotal').textContent = total.toLocaleString() + ' FCFA';
+        
+        // Vérification du stock
+        const stockWarning = document.getElementById('stockWarning');
+        const warningText = document.getElementById('warningText');
+        
+        if (quantite > boisson.stock) {
+            stockWarning.style.display = 'block';
+            stockWarning.style.background = '#f8d7da';
+            stockWarning.style.color = '#721c24';
+            warningText.textContent = `Stock insuffisant ! Disponible: ${boisson.stock}`;
+        } else if (quantite > boisson.stock * 0.8) {
+            stockWarning.style.display = 'block';
+            stockWarning.style.background = '#fff3cd';
+            stockWarning.style.color = '#856404';
+            warningText.textContent = `Attention: Il ne restera que ${boisson.stock - quantite} unité(s) en stock`;
+        } else {
+            stockWarning.style.display = 'none';
+        }
+    } else {
+        document.getElementById('recapSection').style.display = 'none';
+    }
+}
+
+document.getElementById('quantite').addEventListener('input', updateRecap);
+document.getElementById('prix_unitaire').addEventListener('input', updateRecap);
+
+// Validation avant soumission
+document.getElementById('venteForm').addEventListener('submit', function(e) {
+    const boissonId = document.getElementById('boisson').value;
+    const quantite = parseFloat(document.getElementById('quantite').value) || 0;
+    
+    if (boissonId && boissons[boissonId]) {
+        const boisson = boissons[boissonId];
+        if (quantite > boisson.stock) {
+            e.preventDefault();
+            alert('❌ Erreur: La quantité demandée (' + quantite + ') dépasse le stock disponible (' + boisson.stock + ')');
+            return false;
+        }
+    }
+});
+
+// Gestion des options de paiement
+document.querySelectorAll('.payment-option').forEach(option => {
+    option.addEventListener('click', function() {
+        // Retirer la sélection de tous
+        document.querySelectorAll('.payment-option').forEach(opt => {
+            opt.style.borderColor = '#e0e0e0';
+            opt.style.background = 'white';
+        });
+        
+        // Sélectionner celui-ci
+        this.style.borderColor = '#667eea';
+        this.style.background = 'rgba(102, 126, 234, 0.1)';
+        
+        // Cocher le radio correspondant
+        const value = this.getAttribute('data-value');
+        document.querySelector(`input[value="${value}"]`).checked = true;
+    });
+});
+
+// Sélection initiale (Espèces)
+document.querySelector('.payment-option[data-value="especes"]').style.borderColor = '#667eea';
+document.querySelector('.payment-option[data-value="especes"]').style.background = 'rgba(102, 126, 234, 0.1)';
+</script>
+
+<style>
+.payment-option:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type=number] {
+    -moz-appearance: textfield;
+}
+</style>
+
+{% endblock %}

@@ -1,0 +1,231 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Tableau de bord{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2 style="margin: 0;">📊 Tableau de bord</h2>
+            <p style="margin: 0.5rem 0 0 0; color: #7f8c8d;">Vue d'ensemble de votre activité</p>
+        </div>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{% url 'ajouter_vente' %}" class="btn btn-primary">💰 Nouvelle vente</a>
+            <a href="{% url 'ajouter_boisson' %}" class="btn btn-success">🥤 Ajouter boisson</a>
+        </div>
+    </div>
+    
+    <!-- Statistiques principales -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin: 2rem 0;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 2rem; border-radius: 15px; box-shadow: 0 8px 16px rgba(102,126,234,0.3); position: relative; overflow: hidden;">
+            <div style="position: absolute; top: -30px; right: -30px; font-size: 6rem; opacity: 0.15;">🥤</div>
+            <h3 style="margin: 0; font-size: 0.95rem; opacity: 0.9; position: relative;">Total Boissons</h3>
+            <p style="font-size: 3rem; font-weight: 900; margin: 1rem 0 0 0; position: relative;">{{ total_boissons }}</p>
+            <small style="opacity: 0.8; position: relative;">Produits au catalogue</small>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 2rem; border-radius: 15px; box-shadow: 0 8px 16px rgba(240,147,251,0.3); position: relative; overflow: hidden;">
+            <div style="position: absolute; top: -30px; right: -30px; font-size: 6rem; opacity: 0.15;">💰</div>
+            <h3 style="margin: 0; font-size: 0.95rem; opacity: 0.9; position: relative;">Ventes aujourd'hui</h3>
+            <p style="font-size: 3rem; font-weight: 900; margin: 1rem 0 0 0; position: relative;">{{ ventes_aujourdhui }}</p>
+            <small style="opacity: 0.8; position: relative;">Transactions du jour</small>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 2rem; border-radius: 15px; box-shadow: 0 8px 16px rgba(79,172,254,0.3); position: relative; overflow: hidden; animation: pulse 2s infinite;">
+            <div style="position: absolute; top: -30px; right: -30px; font-size: 6rem; opacity: 0.15;">⚠️</div>
+            <h3 style="margin: 0; font-size: 0.95rem; opacity: 0.9; position: relative;">Alertes stock</h3>
+            <p style="font-size: 3rem; font-weight: 900; margin: 1rem 0 0 0; position: relative;">{{ boissons_stock_bas|length }}</p>
+            <small style="opacity: 0.8; position: relative;">Produits en rupture</small>
+        </div>
+    </div>
+    
+    <!-- Alerte stock bas -->
+    {% if boissons_stock_bas %}
+    <div style="background: linear-gradient(135deg, #fff3cd 0%, #ffe4a0 100%); padding: 1.5rem; border-radius: 15px; margin: 2rem 0; border-left: 5px solid #f39c12; box-shadow: 0 4px 8px rgba(243,156,18,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="margin: 0; color: #856404;">⚠️ Boissons en stock bas</h3>
+            <span style="background: white; color: #856404; padding: 0.5rem 1rem; border-radius: 20px; font-weight: bold; font-size: 0.9rem;">
+                {{ boissons_stock_bas|length }} produit(s)
+            </span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem;">
+            {% for boisson in boissons_stock_bas %}
+            <div style="background: rgba(255,255,255,0.8); padding: 1rem; border-radius: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <strong style="color: #856404;">{{ boisson.nom }}</strong>
+                    <p style="margin: 0.3rem 0 0 0; color: #856404; font-size: 0.9rem;">Stock: {{ boisson.quantite_stock }}</p>
+                </div>
+                <a href="{% url 'ajouter_approvisionnement' %}" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
+                    Approvisionner
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Graphiques -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 2rem 0;">
+        <!-- Graphique des ventes -->
+        <div class="chart-container">
+            <h3>📈 Ventes des 7 derniers jours</h3>
+            <canvas id="chartVentesWeek" style="max-height: 300px;"></canvas>
+        </div>
+        
+        <!-- Graphique du stock -->
+        <div class="chart-container">
+            <h3>📦 Répartition du stock par catégorie</h3>
+            <canvas id="chartStock" style="max-height: 300px;"></canvas>
+        </div>
+    </div>
+    
+    <!-- Produits les plus vendus -->
+    <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 2rem; border-radius: 15px; margin: 2rem 0;">
+        <h3 style="margin: 0 0 1.5rem 0; color: #2c3e50;">🏆 Top 5 des boissons les plus vendues</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+            {% for i in "12345" %}
+            <div style="background: white; padding: 1.5rem; border-radius: 10px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🥤</div>
+                <p style="margin: 0; font-weight: bold; color: #2c3e50;">Produit {{ i }}</p>
+                <p style="margin: 0.3rem 0 0 0; color: #7f8c8d; font-size: 0.9rem;">-- ventes</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Dernières ventes -->
+    <h3 style="margin: 2rem 0 1rem 0; color: #2c3e50;">🕒 Dernières ventes</h3>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Boisson</th>
+                    <th>Quantité</th>
+                    <th>Montant</th>
+                    <th>Statut</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for vente in dernieres_ventes %}
+                <tr>
+                    <td>{{ vente.date_vente|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        <strong>{{ vente.boisson.nom }}</strong>
+                        <br><small style="color: #7f8c8d;">{{ vente.boisson.volume }}</small>
+                    </td>
+                    <td style="text-align: center; font-weight: bold; font-size: 1.1rem;">{{ vente.quantite }}</td>
+                    <td style="font-weight: bold; color: #27ae60; font-size: 1.1rem;">{{ vente.montant_total }} FCFA</td>
+                    <td>
+                        {% if vente.statut == 'payee' %}
+                            <span style="background: #27ae60; color: white; padding: 0.4rem 0.9rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">✅ Payée</span>
+                        {% else %}
+                            <span style="background: #e67e22; color: white; padding: 0.4rem 0.9rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">⏳ En attente</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 3rem; color: #7f8c8d;">
+                        <div style="font-size: 3rem;">💤</div>
+                        <p style="margin-top: 1rem;">Aucune vente enregistrée</p>
+                        <a href="{% url 'ajouter_vente' %}" class="btn btn-primary" style="margin-top: 1rem;">Créer une vente</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Résumé rapide -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin: 2rem 0;">
+        <div style="background: white; border: 2px solid #e0e0e0; padding: 1.5rem; border-radius: 10px; text-align: center;">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">💵</div>
+            <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">CA du jour</p>
+            <p style="margin: 0.5rem 0 0 0; font-size: 1.8rem; font-weight: bold; color: #2c3e50;">--- FCFA</p>
+        </div>
+        
+        <div style="background: white; border: 2px solid #e0e0e0; padding: 1.5rem; border-radius: 10px; text-align: center;">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📊</div>
+            <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">Bénéfice du jour</p>
+            <p style="margin: 0.5rem 0 0 0; font-size: 1.8rem; font-weight: bold; color: #27ae60;">--- FCFA</p>
+        </div>
+        
+        <div style="background: white; border: 2px solid #e0e0e0; padding: 1.5rem; border-radius: 10px; text-align: center;">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📦</div>
+            <p style="margin: 0; color: #7f8c8d; font-size: 0.9rem;">Valeur du stock</p>
+            <p style="margin: 0.5rem 0 0 0; font-size: 1.8rem; font-weight: bold; color: #667eea;">--- FCFA</p>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// Graphique des ventes (exemple de données)
+const ctx1 = document.getElementById('chartVentesWeek').getContext('2d');
+new Chart(ctx1, {
+    type: 'line',
+    data: {
+        labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+        datasets: [{
+            label: 'Ventes',
+            data: [12, 19, 15, 25, 22, 30, 28],
+            borderColor: 'rgba(102, 126, 234, 1)',
+            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4,
+            pointBackgroundColor: 'rgba(102, 126, 234, 1)',
+            pointRadius: 5
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: false }
+        },
+        scales: {
+            y: { beginAtZero: true }
+        }
+    }
+});
+
+// Graphique du stock
+const ctx2 = document.getElementById('chartStock').getContext('2d');
+new Chart(ctx2, {
+    type: 'doughnut',
+    data: {
+        labels: ['Sodas', 'Jus', 'Eaux', 'Autres'],
+        datasets: [{
+            data: [45, 25, 20, 10],
+            backgroundColor: [
+                'rgba(102, 126, 234, 0.8)',
+                'rgba(240, 147, 251, 0.8)',
+                'rgba(79, 172, 254, 0.8)',
+                'rgba(250, 112, 154, 0.8)'
+            ],
+            borderWidth: 3,
+            borderColor: '#fff'
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { position: 'bottom' }
+        }
+    }
+});
+
+// Animation pulse pour les alertes
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.02); }
+    }
+`;
+document.head.appendChild(style);
+</script>
+
+{% endblock %}

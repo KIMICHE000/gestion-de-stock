@@ -1,0 +1,333 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Liste des boissons{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
+        <h2>🥤 Catalogue des boissons</h2>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <a href="{% url 'analyse_rentabilite' %}" class="btn btn-success">
+                📊 Analyse Rentabilité
+            </a>
+            <a href="{% url 'ajouter_boisson' %}" class="btn btn-primary">
+                + Ajouter une boisson
+            </a>
+        </div>
+    </div>
+    
+    <!-- Statistiques rapides -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Total boissons</h4>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">{{ boissons|length }}</p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Valeur du stock</h4>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">
+                {% widthratio boissons|length 1 0 as total_val %}{{ total_val }} FCFA
+            </p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Produits rentables</h4>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">
+                {% for b in boissons %}{% if b.est_rentable %}1{% endif %}{% endfor %}
+            </p>
+        </div>
+        
+        <div style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h4 style="margin: 0; font-size: 0.9rem; opacity: 0.9;">Alertes stock bas</h4>
+            <p style="font-size: 2rem; font-weight: bold; margin: 0.5rem 0;">
+                {% for b in boissons %}{% if b.quantite_stock <= b.stock_minimum %}1{% endif %}{% endfor %}
+            </p>
+        </div>
+    </div>
+    
+    <!-- Filtres et recherche -->
+    <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 10px; margin-bottom: 2rem;">
+        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 1rem; align-items: end;">
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">🔍 Rechercher</label>
+                <input type="text" id="searchInput" placeholder="Nom, marque, volume..." 
+                       style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+            </div>
+            
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">📂 Catégorie</label>
+                <select id="filterCategorie" style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+                    <option value="all">Toutes</option>
+                    {% for b in boissons %}
+                        <option value="{{ b.categorie.nom|default:'Sans catégorie' }}">{{ b.categorie.nom|default:"Sans catégorie" }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: bold; color: #2c3e50;">📊 Statut</label>
+                <select id="filterStatut" style="width: 100%; padding: 0.8rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+                    <option value="all">Tous</option>
+                    <option value="rentable">Rentable</option>
+                    <option value="deficit">En déficit</option>
+                    <option value="stock_bas">Stock bas</option>
+                </select>
+            </div>
+            
+            <div>
+                <button onclick="resetFilters()" class="btn btn-secondary" style="background: #6c757d !important; padding: 0.8rem 1.5rem;">
+                    🔄
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Toggle entre Vue Carte et Vue Tableau -->
+    <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-bottom: 1rem;">
+        <button onclick="toggleView('cards')" id="btnViewCards" class="btn btn-primary" style="padding: 0.6rem 1.2rem;">
+            🎴 Vue Cartes
+        </button>
+        <button onclick="toggleView('table')" id="btnViewTable" class="btn" style="padding: 0.6rem 1.2rem; background: #e0e0e0; color: #2c3e50;">
+            📋 Vue Tableau
+        </button>
+    </div>
+    
+    <!-- Vue en CARTES -->
+    <div id="cardsView" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+        {% for boisson in boissons %}
+        <div class="boisson-card" 
+             data-categorie="{{ boisson.categorie.nom|default:'Sans catégorie' }}"
+             data-rentable="{% if boisson.est_rentable %}true{% else %}false{% endif %}"
+             data-stock="{{ boisson.quantite_stock }}"
+             data-stock-min="{{ boisson.stock_minimum }}"
+             style="background: white; border-radius: 15px; padding: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: all 0.3s; border: 3px solid transparent; position: relative; overflow: hidden;">
+            
+            <!-- Badge statut en haut à droite -->
+            <div style="position: absolute; top: 1rem; right: 1rem;">
+                {% if boisson.est_rentable %}
+                    <span style="background: #27ae60; color: white; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.75rem; font-weight: bold;">✅ Rentable</span>
+                {% else %}
+                    <span style="background: #dc3545; color: white; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.75rem; font-weight: bold;">❌ Déficit</span>
+                {% endif %}
+            </div>
+            
+            <!-- Contenu -->
+            <div style="margin-top: 2rem;">
+                <div style="font-size: 3rem; text-align: center; margin-bottom: 1rem;">🥤</div>
+                
+                <h3 style="margin: 0; font-size: 1.3rem; color: #2c3e50; text-align: center;">{{ boisson.nom }}</h3>
+                <p style="margin: 0.3rem 0; color: #7f8c8d; text-align: center;">{{ boisson.volume }}</p>
+                <p style="margin: 0.3rem 0; color: #667eea; font-weight: bold; text-align: center; font-size: 0.9rem;">{{ boisson.categorie.nom|default:"Sans catégorie" }}</p>
+                
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 10px; margin: 1rem 0;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span style="color: #7f8c8d;">Prix achat:</span>
+                        <strong>{{ boisson.prix_achat }} FCFA</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span style="color: #7f8c8d;">Prix vente:</span>
+                        <strong style="color: #667eea;">{{ boisson.prix_vente }} FCFA</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: #7f8c8d;">Marge:</span>
+                        <strong style="{% if boisson.marge_unitaire > 0 %}color: green;{% else %}color: red;{% endif %}">
+                            {% if boisson.marge_unitaire > 0 %}+{% endif %}{{ boisson.marge_unitaire }} FCFA ({{ boisson.pourcentage_marge|floatformat:1 }}%)
+                        </strong>
+                    </div>
+                </div>
+                
+                <!-- Stock -->
+                <div style="background: {% if boisson.quantite_stock <= boisson.stock_minimum %}#ffe6e6{% else %}#e8f5e9{% endif %}; padding: 1rem; border-radius: 10px; text-align: center; margin-bottom: 1rem;">
+                    <p style="margin: 0; font-size: 0.85rem; color: #7f8c8d;">Stock disponible</p>
+                    <p style="margin: 0.3rem 0 0 0; font-size: 2rem; font-weight: bold; {% if boisson.quantite_stock <= boisson.stock_minimum %}color: #e74c3c;{% else %}color: #27ae60;{% endif %}">
+                        {{ boisson.quantite_stock }}
+                    </p>
+                    {% if boisson.quantite_stock <= boisson.stock_minimum %}
+                        <small style="color: #e74c3c; font-weight: bold;">⚠️ Stock bas</small>
+                    {% endif %}
+                </div>
+                
+                <!-- Actions -->
+                <div style="display: flex; gap: 0.5rem;">
+                    <a href="{% url 'detail_boisson' boisson.pk %}" class="btn btn-primary" style="flex: 1; padding: 0.7rem; font-size: 0.9rem; text-align: center;">
+                        👁️ Voir
+                    </a>
+                    <a href="{% url 'modifier_boisson' boisson.pk %}" class="btn btn-success" style="flex: 1; padding: 0.7rem; font-size: 0.9rem; text-align: center;">
+                        ✏️ Modifier
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div style="grid-column: 1/-1; text-align: center; padding: 3rem; color: #7f8c8d;">
+            <div style="font-size: 4rem;">📦</div>
+            <p style="margin-top: 1rem; font-size: 1.2rem;">Aucune boisson dans le catalogue</p>
+            <a href="{% url 'ajouter_boisson' %}" class="btn btn-primary" style="margin-top: 1rem;">+ Ajouter votre première boisson</a>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Vue en TABLEAU -->
+    <div id="tableView" style="display: none;">
+        <table id="boissonsTable">
+            <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Catégorie</th>
+                    <th>Prix achat</th>
+                    <th>Prix vente</th>
+                    <th>Marge</th>
+                    <th>Stock</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for boisson in boissons %}
+                <tr class="boisson-row"
+                    data-categorie="{{ boisson.categorie.nom|default:'Sans catégorie' }}"
+                    data-rentable="{% if boisson.est_rentable %}true{% else %}false{% endif %}"
+                    data-stock="{{ boisson.quantite_stock }}"
+                    data-stock-min="{{ boisson.stock_minimum }}">
+                    <td>
+                        <strong>{{ boisson.nom }}</strong>
+                        <br><small style="color: #7f8c8d;">{{ boisson.volume }}</small>
+                    </td>
+                    <td>{{ boisson.categorie.nom|default:"Sans catégorie" }}</td>
+                    <td>{{ boisson.prix_achat }} FCFA</td>
+                    <td style="font-weight: bold; color: #667eea;">{{ boisson.prix_vente }} FCFA</td>
+                    <td style="font-weight: bold; {% if boisson.marge_unitaire > 0 %}color: green;{% else %}color: red;{% endif %}">
+                        {% if boisson.marge_unitaire > 0 %}+{% endif %}{{ boisson.marge_unitaire }} FCFA
+                        <br><small>({{ boisson.pourcentage_marge|floatformat:1 }}%)</small>
+                    </td>
+                    <td style="text-align: center;">
+                        {% if boisson.quantite_stock <= boisson.stock_minimum %}
+                            <span style="color: red; font-weight: bold; font-size: 1.2rem;">⚠️ {{ boisson.quantite_stock }}</span>
+                        {% else %}
+                            <span style="font-weight: bold; font-size: 1.2rem;">{{ boisson.quantite_stock }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if boisson.est_rentable %}
+                            <span style="background: #27ae60; color: white; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">✅ Rentable</span>
+                        {% else %}
+                            <span style="background: #dc3545; color: white; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">❌ Déficit</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'detail_boisson' boisson.pk %}" class="btn btn-primary" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">👁️ Voir</a>
+                        <a href="{% url 'modifier_boisson' boisson.pk %}" class="btn btn-success" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">✏️</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" style="text-align: center; padding: 3rem; color: #7f8c8d;">
+                        <div style="font-size: 3rem;">📦</div>
+                        <p style="margin-top: 1rem; font-size: 1.1rem;">Aucune boisson</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+let currentView = 'cards';
+
+function toggleView(view) {
+    currentView = view;
+    const cardsView = document.getElementById('cardsView');
+    const tableView = document.getElementById('tableView');
+    const btnCards = document.getElementById('btnViewCards');
+    const btnTable = document.getElementById('btnViewTable');
+    
+    if (view === 'cards') {
+        cardsView.style.display = 'grid';
+        tableView.style.display = 'none';
+        btnCards.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+        btnCards.style.color = 'white';
+        btnTable.style.background = '#e0e0e0';
+        btnTable.style.color = '#2c3e50';
+    } else {
+        cardsView.style.display = 'none';
+        tableView.style.display = 'block';
+        btnTable.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+        btnTable.style.color = 'white';
+        btnCards.style.background = '#e0e0e0';
+        btnCards.style.color = '#2c3e50';
+    }
+}
+
+// Recherche et filtres
+function filterBoissons() {
+    const searchValue = document.getElementById('searchInput').value.toLowerCase();
+    const categorieValue = document.getElementById('filterCategorie').value;
+    const statutValue = document.getElementById('filterStatut').value;
+    
+    // Filtrer les cartes
+    document.querySelectorAll('.boisson-card').forEach(card => {
+        const text = card.textContent.toLowerCase();
+        const categorie = card.getAttribute('data-categorie');
+        const isRentable = card.getAttribute('data-rentable') === 'true';
+        const stock = parseInt(card.getAttribute('data-stock'));
+        const stockMin = parseInt(card.getAttribute('data-stock-min'));
+        
+        let show = true;
+        
+        if (searchValue && !text.includes(searchValue)) show = false;
+        if (categorieValue !== 'all' && categorie !== categorieValue) show = false;
+        if (statutValue === 'rentable' && !isRentable) show = false;
+        if (statutValue === 'deficit' && isRentable) show = false;
+        if (statutValue === 'stock_bas' && stock > stockMin) show = false;
+        
+        card.style.display = show ? 'block' : 'none';
+    });
+    
+    // Filtrer les lignes du tableau
+    document.querySelectorAll('.boisson-row').forEach(row => {
+        const text = row.textContent.toLowerCase();
+        const categorie = row.getAttribute('data-categorie');
+        const isRentable = row.getAttribute('data-rentable') === 'true';
+        const stock = parseInt(row.getAttribute('data-stock'));
+        const stockMin = parseInt(row.getAttribute('data-stock-min'));
+        
+        let show = true;
+        
+        if (searchValue && !text.includes(searchValue)) show = false;
+        if (categorieValue !== 'all' && categorie !== categorieValue) show = false;
+        if (statutValue === 'rentable' && !isRentable) show = false;
+        if (statutValue === 'deficit' && isRentable) show = false;
+        if (statutValue === 'stock_bas' && stock > stockMin) show = false;
+        
+        row.style.display = show ? '' : 'none';
+    });
+}
+
+document.getElementById('searchInput').addEventListener('keyup', filterBoissons);
+document.getElementById('filterCategorie').addEventListener('change', filterBoissons);
+document.getElementById('filterStatut').addEventListener('change', filterBoissons);
+
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('filterCategorie').value = 'all';
+    document.getElementById('filterStatut').value = 'all';
+    filterBoissons();
+}
+
+// Effet hover sur les cartes
+document.querySelectorAll('.boisson-card').forEach(card => {
+    card.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-5px)';
+        this.style.boxShadow = '0 8px 16px rgba(0,0,0,0.15)';
+        this.style.borderColor = '#667eea';
+    });
+    
+    card.addEventListener('mouseleave', function() {
+        this.style.transform = 'translateY(0)';
+        this.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
+        this.style.borderColor = 'transparent';
+    });
+});
+</script>
+
+{% endblock %}

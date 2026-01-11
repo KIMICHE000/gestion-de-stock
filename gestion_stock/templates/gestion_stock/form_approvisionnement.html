@@ -1,0 +1,82 @@
+{% extends 'gestion_stock/base.html' %}
+{% block title %}Nouvel approvisionnement{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); width: 60px; height: 60px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 2rem;">
+            📦
+        </div>
+        <div>
+            <h2 style="margin: 0;">Nouvel approvisionnement</h2>
+            <p style="margin: 0; color: #7f8c8d;">Commander du stock auprès d'un fournisseur</p>
+        </div>
+    </div>
+    
+    <form method="post">
+        {% csrf_token %}
+        
+        <div style="background: #f8f9fa; padding: 2rem; border-radius: 10px; margin-bottom: 2rem;">
+            <label>🥤 Boisson *</label>
+            <select name="boisson" required id="boisson" style="font-size: 1rem;">
+                <option value="">-- Choisir une boisson --</option>
+                {% for b in boissons %}
+                <option value="{{ b.id }}" data-stock="{{ b.quantite_stock }}">
+                    {{ b.nom }} {{ b.volume }} (Stock actuel: {{ b.quantite_stock }})
+                </option>
+                {% endfor %}
+            </select>
+            
+            <label>🏭 Fournisseur</label>
+            <input type="text" name="fournisseur" placeholder="Nom du fournisseur">
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div>
+                    <label>📦 Quantité *</label>
+                    <input type="number" name="quantite" id="quantite" min="1" required placeholder="Ex: 100">
+                </div>
+                
+                <div>
+                    <label>💵 Prix unitaire (FCFA) *</label>
+                    <input type="number" name="prix_unitaire" id="prix_unitaire" step="0.01" required placeholder="Prix par unité">
+                </div>
+            </div>
+            
+            <label>📊 Statut</label>
+            <select name="statut">
+                <option value="en_attente">En attente de réception</option>
+                <option value="recu">Déjà reçu</option>
+            </select>
+        </div>
+        
+        <!-- Récap -->
+        <div id="recap" style="display: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 2rem; border-radius: 10px; margin-bottom: 2rem; text-align: center;">
+            <p style="margin: 0; opacity: 0.9;">Montant total de la commande</p>
+            <p style="margin: 0.5rem 0 0 0; font-size: 3rem; font-weight: bold;" id="total">0 FCFA</p>
+        </div>
+        
+        <div style="display: flex; gap: 1rem;">
+            <button type="submit" class="btn btn-success" style="flex: 1;">✅ Enregistrer</button>
+            <a href="{% url 'liste_approvisionnements' %}" class="btn btn-danger" style="flex: 0.3;">❌ Annuler</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function updateTotal() {
+    const qty = parseFloat(document.getElementById('quantite').value) || 0;
+    const prix = parseFloat(document.getElementById('prix_unitaire').value) || 0;
+    
+    if (qty > 0 && prix > 0) {
+        const total = qty * prix;
+        document.getElementById('recap').style.display = 'block';
+        document.getElementById('total').textContent = total.toLocaleString() + ' FCFA';
+    } else {
+        document.getElementById('recap').style.display = 'none';
+    }
+}
+
+document.getElementById('quantite').addEventListener('input', updateTotal);
+document.getElementById('prix_unitaire').addEventListener('input', updateTotal);
+</script>
+{% endblock %}
