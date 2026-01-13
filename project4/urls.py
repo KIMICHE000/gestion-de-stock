@@ -5,7 +5,7 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', include('gestion_stock.urls')),
+    path('', include('apps.gestion_stock.urls')),
 ]
 
 # Pour servir les fichiers média (images) en développement
